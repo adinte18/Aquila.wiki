@@ -1,4 +1,4 @@
-# RHI — Render Hardware Interface
+# RHI
 
 **Location**: `Include/Aquila/RHI/Backend/` (interfaces), `Include/Aquila/RHI/Vulkan/` + `Source/Aquila/RHI/Vulkan/` (Vulkan backend)
 
