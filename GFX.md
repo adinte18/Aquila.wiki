@@ -2,7 +2,7 @@
 
 **Location**: `Include/Aquila/GFX/`, `Source/Aquila/GFX/`
 
-The GFX layer is a thin C++ wrapper over [RHI](RHI.md). Its purpose is to provide ownership semantics and convenience without adding logic. Each GFX class holds a `Unique<IRHIType>` and delegates all operations to it.
+The GFX layer is a thin C++ wrapper over [RHI](RHI). Its purpose is to provide ownership semantics and convenience without adding logic. Each GFX class holds a `Unique<IRHIType>` and delegates all operations to it.
 
 Game and engine code should use GFX, not RHI directly.
 
