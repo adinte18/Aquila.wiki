@@ -20,5 +20,5 @@ WIP
 WIP
 
 ## Reference
-- [Resource Lifetime & Deletion](Key-Patterns.md)
+- [Resource Lifetime & Deletion](Key-Patterns)
 WIP
