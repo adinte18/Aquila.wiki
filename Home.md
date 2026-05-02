@@ -24,14 +24,14 @@ Aquila is a modular C++ game engine built on Vulkan. It is organized as a strict
 
 | Page | What's in it |
 |------|-------------|
-| [Foundation](Foundation.md) | Primitive types, smart pointers, macros, UUID, logging |
-| [RHI](RHI.md) | Backend interfaces, Vulkan implementation, DeletionQueue |
-| [GFX](GFX.md) | GfxContext, GfxCommandList, GfxTexture — the C++ GPU API |
-| [Render Graph](Render-Graph.md) | Graph architecture, compilation pipeline, execution model |
-| [RenderGraph Usage Guide](RENDERGRAPH.md) | Code snippets — how to write rendering systems and passes |
-| [Rendering Systems](Rendering-Systems.md) | RenderPipeline, IRenderer, IRenderingSystem, all built-in systems |
-| [Scene & ECS](Scene-ECS.md) | Scene, Entity, TransformComponent, MeshComponent, CameraComponent |
-| [UI System](UI-System.md) | Canvas, View hierarchy, ViewSystem, style system |
-| [Application](Application.md) | Application class, main loop, events, resize, lifecycle hooks |
-| [Asset System](Asset-System.md) | AssetManager, Mesh, Texture2D |
-| [Key Patterns](Key-Patterns.md) | Ownership conventions, resource lifetime, versioning, thread safety |
+| [Foundation](Foundation) | Primitive types, smart pointers, macros, UUID, logging |
+| [RHI](RHI) | Backend interfaces, Vulkan implementation, DeletionQueue |
+| [GFX](GFX) | GfxContext, GfxCommandList, GfxTexture — the C++ GPU API |
+| [Render Graph](Render-Graph) | Graph architecture, compilation pipeline, execution model |
+| [RenderGraph Usage Guide](RenderGraphUsage) | Code snippets — how to write rendering systems and passes |
+| [Rendering Systems](Rendering-Systems) | RenderPipeline, IRenderer, IRenderingSystem, all built-in systems |
+| [Scene & ECS](Scene-ECS) | WIP Scene, Entity, TransformComponent, MeshComponent, CameraComponent |
+| [UI System](UI-System) | WIP Canvas, View hierarchy, ViewSystem, style system |
+| [Application](Application) | WIP Application class, main loop, events, resize, lifecycle hooks |
+| [Asset System](Asset-System) | WIP AssetManager, Mesh, Texture2D |
+| [Key Patterns](Key-Patterns) | Ownership conventions, resource lifetime, versioning, thread safety |
