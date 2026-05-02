@@ -17,15 +17,15 @@ class GfxContext {
     static Unique<GfxContext> Create(GLFWwindow&);
 
     // Resource creation — all return Ref<T> for shared ownership
-    Ref<GfxBuffer>              CreateBuffer(const RHI::BufferDesc&);
-    Ref<GfxTexture>             CreateTexture(const RHI::TextureDesc&);
-    Ref<GfxSwapchain>           CreateSwapchain(const RHI::SwapchainDesc&);
-    Ref<GfxPipeline>            CreateGraphicsPipeline(const RHI::GraphicsPipelineDesc&);
-    Ref<GfxPipeline>            CreateComputePipeline(const RHI::ComputePipelineDesc&);
+    Ref<GfxBuffer> CreateBuffer(const RHI::BufferDesc&);
+    Ref<GfxTexture> CreateTexture(const RHI::TextureDesc&);
+    Ref<GfxSwapchain> CreateSwapchain(const RHI::SwapchainDesc&);
+    Ref<GfxPipeline> CreateGraphicsPipeline(const RHI::GraphicsPipelineDesc&);
+    Ref<GfxPipeline> CreateComputePipeline(const RHI::ComputePipelineDesc&);
     Ref<GfxDescriptorSetLayout> CreateDescriptorSetLayout(const RHI::DescriptorSetLayoutDesc&);
-    Ref<GfxDescriptorSet>       AllocateDescriptorSet(GfxDescriptorSetLayout&);
-    Ref<GfxRenderPass>          CreateRenderPass(const RHI::RenderPassDesc&);
-    Ref<GfxCommandList>         CreateCommandList(RHI::CommandListType, std::string name = {});
+    Ref<GfxDescriptorSet> AllocateDescriptorSet(GfxDescriptorSetLayout&);
+    Ref<GfxRenderPass> CreateRenderPass(const RHI::RenderPassDesc&);
+    Ref<GfxCommandList> CreateCommandList(RHI::CommandListType, std::string name = {});
 
     // Operations
     void CopyBuffer(GfxBuffer& src, GfxBuffer& dst, uint64 size, uint64 srcOffset = 0, uint64 dstOffset = 0);
@@ -36,7 +36,7 @@ class GfxContext {
 
     // Execute a one-shot command list inline
     template<typename Func>
-    void ExecuteImmediate(RHI::CommandListType, Func&&); // begin → func → end → submit+wait
+    void ExecuteImmediate(RHI::CommandListType, Func&&);
 
     RHI::IRHIDevice& GetDevice(); // escape hatch to underlying RHI
 };
@@ -91,7 +91,7 @@ When reallocating the same slot (e.g., on resize), explicitly call `.reset()` be
 
 ```cpp
 // Correct resize pattern:
-m_SceneColor.reset();                 // queues old texture for deferred deletion
+m_SceneColor.reset(); // queues old texture for deferred deletion
 m_SceneColor = ctx.CreateTexture({}); // allocates new texture
 ```
 
