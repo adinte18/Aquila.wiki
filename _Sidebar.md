@@ -1,17 +1,17 @@
 # Aquila Engine
 
 ## Code conventions
-- [Conventions](Conventions.md)
+- [Conventions](Conventions)
 
 ## Foundation & Core
-- [Foundation](Foundation.md)
-- [Key Patterns & Invariants](Key-Patterns.md)
+- [Foundation](Foundation)
+- [Key Patterns & Invariants](Key-Patterns)
 
 ## Rendering
-- [RHI — Render Hardware Interface](RHI.md)
-- [GFX — Graphics Abstraction Layer](GFX.md)
-- [Render Graph](Render-Graph.md)
-- [Rendering Systems](RenderingSystems.md)
+- [RHI — Render Hardware Interface](RHI)
+- [GFX — Graphics Abstraction Layer](GFX)
+- [Render Graph](Render-Graph)
+- [Rendering Systems](RenderingSystems)
 
 ## Engine Systems
 WIP
