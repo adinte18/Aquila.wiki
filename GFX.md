@@ -1,4 +1,4 @@
-# GFX — Graphics Abstraction Layer
+# GFX - Graphics Abstraction Layer
 
 **Location**: `Include/Aquila/GFX/`, `Source/Aquila/GFX/`
 
