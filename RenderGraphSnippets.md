@@ -37,11 +37,9 @@ The **execute lambda** runs during `Execute()`. This is where you call `cmd.*`. 
 The execute lambda runs later, but the scene state (ECS views, transforms) is from the `AddPasses` call. Capture everything you need by value (or by move) into the execute closure.
 
 ```cpp
-std::vector<DrawCall> drawCalls = CollectFromScene(ctx);
-
 graph.AddPass("MyPass",
     [&ctx](RG::RGPassBuilder &builder) { /* declare accesses */ },
-    [this, drawCalls = std::move(drawCalls)](GFX::GfxCommandList &cmd, RG::RGRegistry &reg) {
+    [this, ...](GFX::GfxCommandList &cmd, RG::RGRegistry &reg) {
         // draw calls are safely owned by the lambda
     });
 ```
