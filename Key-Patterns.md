@@ -24,26 +24,26 @@ Never store a raw pointer to a resource whose `Ref` might be reset elsewhere wit
 
 ## Why DeletionQueue
 
-Vulkan does not allow destroying a resource while the GPU has pending work referencing it. Naively calling `vkDestroyImage` inside a destructor — triggered by a `Ref` dropping to zero — is unsafe if the GPU is mid-frame.
+Vulkan does not allow destroying a resource while the GPU has pending work referencing it. Naively calling `vkDestroyImage` inside a destructor (triggered by a `Ref` dropping to zero) is unsafe if the GPU is mid-frame.
 
 The deletion queue solves this by deferring the actual Vulkan destroy calls until after the GPU finishes the current frame.
 
 ### The Three-Phase Pattern
 
 ```
-Phase 1 — Queue:   Resource destructor calls queue.QueueDeletion(handle)
+Phase 1 - Queue:   Resource destructor calls queue.QueueDeletion(handle)
                    (safe to call any time, just enqueues)
 
-Phase 2 — Fence:   SubmitFrame() waits on per-frame VkFence
+Phase 2 - Fence:   SubmitFrame() waits on per-frame VkFence
                    (guarantees GPU has executed all submitted commands)
 
-Phase 3 — Process: ProcessDeletions() destroys all queued handles
+Phase 3 - Process: ProcessDeletions() destroys all queued handles
                    (safe because GPU is past all uses)
 ```
 
 ### Special Case: Resize
 
-During resize, `WaitIdle()` provides a stronger guarantee — all GPU work on all queues is done. `ProcessPendingDeletions()` is called immediately after resize so old swapchain images and render targets are freed before new ones are created, avoiding peak VRAM = 2× steady-state.
+During resize, `WaitIdle()` provides a stronger guarantee since all GPU work on all queues is done. `ProcessPendingDeletions()` is called immediately after resize so old swapchain images and render targets are freed before new ones are created, avoiding peak VRAM = 2× steady-state.
 
 ### Flush (Shutdown Path)
 
@@ -68,13 +68,13 @@ The graph refuses to compile if `hColor_v1` (written by geometry) is read before
 
 ## Thread-local Command Pools
 
-`VulkanDevice::GetOrCreateThreadLocalGraphicsPool()` returns a `VkCommandPool` tied to the calling thread's ID. Command buffers recorded on different threads use different pools, eliminating per-record mutex contention. The pool map itself is protected by `m_ThreadPoolMapMutex` — accessed once per new thread, then cached in `thread_local` storage.
+`VulkanDevice::GetOrCreateThreadLocalGraphicsPool()` returns a `VkCommandPool` tied to the calling thread's ID. Command buffers recorded on different threads use different pools, eliminating per-record mutex contention. The pool map itself is protected by `m_ThreadPoolMapMutex`, accessed once per new thread and then cached in `thread_local` storage.
 
 ---
 
 ## Sampler Cache
 
-`VulkanDevice::GetOrCreateSampler(SamplerDesc)` deduplicates samplers. `SamplerDesc` is hashable via a custom `SamplerDescHash`. All textures that share the same filter/wrap configuration reuse the same `VkSampler`. The sampler is owned by the device, not the texture — never destroy a sampler retrieved from the cache.
+`VulkanDevice::GetOrCreateSampler(SamplerDesc)` deduplicates samplers. `SamplerDesc` is hashable via a custom `SamplerDescHash`. All textures that share the same filter/wrap configuration reuse the same `VkSampler`. The sampler is owned by the device, not the texture. Never destroy a sampler retrieved from the cache.
 
 ---
 
@@ -86,7 +86,7 @@ The graph refuses to compile if `hColor_v1` (written by geometry) is read before
 
 ## Transform Dirty Cache
 
-World matrices are cached inside `TransformComponent`. A dirty flag is set when the local transform changes or when a parent's world matrix changes. `UpdateTransformHierarchy()` must be called once per frame — before any system reads world positions — to propagate changes top-down. `GetWorldMatrixLazy()` triggers a single-node update for out-of-render-loop queries.
+World matrices are cached inside `TransformComponent`. A dirty flag is set when the local transform changes or when a parent's world matrix changes. `UpdateTransformHierarchy()` must be called once per frame, before any system reads world positions, to propagate changes top-down. `GetWorldMatrixLazy()` triggers a single-node update for out-of-render-loop queries.
 
 ---
 

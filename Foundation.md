@@ -12,7 +12,7 @@ All engine code uses these aliases rather than raw C++ types:
 
 ```cpp
 uint8, uint16, uint32, uint64
-int8,  int16,  int32,  int64
+int8, int16, int32, int64
 f32, f64
 usize, isize, uptr, iptr
 ```
@@ -47,8 +47,8 @@ Factory helpers: `CreateRef<T>(args...)`, `CreateUnique<T>(args...)`.
 | `AQUILA_FORCE_INLINE` / `AQUILA_INLINE` | Compiler hint for inlining |
 | `AQUILA_ASSERT(cond, msg)` | Debug assertion with message |
 | `AQUILA_VULKAN_CHECK(expr)` | VkResult check that asserts on failure |
-| `AQUILA_LOG_INFO/WARN/ERROR/…` | Structured logging via `Logger` |
-| `BIT(n)` | `(1u << n)` — shorthand for bitmask enums |
+| `AQUILA_LOG_INFO/WARN/ERROR/...` | Structured logging via `Logger` |
+| `BIT(n)` | `(1u << n)`, shorthand for bitmask enums |
 
 ---
 
@@ -56,8 +56,8 @@ Factory helpers: `CreateRef<T>(args...)`, `CreateUnique<T>(args...)`.
 
 128-bit identifier stored as two `uint64` values.
 
-- `UUID::Generate()` — version 4 (random)
-- `UUID::FromFilepath(path)` — version 5 (SHA-1 hash, deterministic from path)
+- `UUID::Generate()`: version 4, random
+- `UUID::FromFilepath(path)`: version 5, deterministic from path using SHA-1
 - Hashable: custom `std::hash<UUID>` for use in `unordered_map`
 
 ---

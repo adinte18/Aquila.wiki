@@ -12,25 +12,25 @@ Every frame, every pass goes through the same three phases:
 
 ## Conventions
 
-### 1. Handle versioning — the most important rule
+### 1. Handle versioning (the most important rule)
 
 Every `WriteTexture`, `SetColorAttachment`, or `SetDepthAttachment` (with `readOnly = false`) call returns a **new versioned handle**. You must replace your local handle with it. If you don't, downstream passes read a stale version and the graph's dependency tracking breaks.
 
 ```cpp
-// WRONG — handle not updated, downstream sees version 0
+// WRONG: handle not updated, downstream sees version 0
 builder.SetColorAttachment(0, ctx.hSceneColor, ...);
 
-// CORRECT — always assign back
+// CORRECT: always assign back
 ctx.hSceneColor = builder.SetColorAttachment(0, ctx.hSceneColor, ...);
 ```
 
-`SetDepthAttachment` with `readOnly = true` does not version — you can skip the assignment.
+`SetDepthAttachment` with `readOnly = true` does not version, you can skip the assignment.
 
 ### 2. Setup lambda vs execute lambda
 
 The **setup lambda** runs synchronously when `AddPass` is called. Use it only to declare resource accesses via the builder. No GPU work here.
 
-The **execute lambda** runs during `Execute()`. This is where you call `cmd.*`. The registry is live here — physical resources are resolved via `reg.GetTexture(handle)`.
+The **execute lambda** runs during `Execute()`. This is where you call `cmd.*`. The registry is live here and physical resources are resolved via `reg.GetTexture(handle)`.
 
 ### 3. Collect draw calls in AddPasses, not in the execute lambda
 
@@ -50,7 +50,7 @@ graph.AddPass("MyPass",
 
 | Kind | Created by | Lifetime | Use for |
 |------|-----------|----------|---------|
-| **Imported** | You, outside the graph | Yours to manage | Persistent targets — `m_SceneColor`, `m_DepthTex`, swapchain |
+| **Imported** | You, outside the graph | Yours to manage | Persistent targets: `m_SceneColor`, `m_DepthTex`, swapchain |
 | **Transient** | `graph.DeclareTexture()` | Graph owns it, freed on `Reset()` | Intermediate targets that only exist within a frame |
 
 ### 5. Side effects
@@ -117,12 +117,12 @@ void MyRenderingSystem::OnInit(GFX::GfxContext &ctx) {
         }
     }
 
-    desc.colorFormats     = { RHI::TextureFormat::RGBA16F };
-    desc.depthFormat      = RHI::TextureFormat::Depth32;
-    desc.topology         = RHI::PrimitiveTopology::TriangleList;
-    desc.raster.cullMode  = RHI::CullMode::Back;
+    desc.colorFormats = { RHI::TextureFormat::RGBA16F };
+    desc.depthFormat = RHI::TextureFormat::Depth32;
+    desc.topology = RHI::PrimitiveTopology::TriangleList;
+    desc.raster.cullMode = RHI::CullMode::Back;
     desc.raster.frontFace = RHI::FrontFace::Clockwise;
-    desc.depthStencil.depthTest  = true;
+    desc.depthStencil.depthTest = true;
     desc.depthStencil.depthWrite = false;
 
     m_Pipeline = ctx.CreateGraphicsPipeline(desc);
@@ -168,20 +168,20 @@ Define a plain struct. Declare the range once in the pipeline desc, then push pe
 
 ```cpp
 struct MyPushConstants {
-    mat4  mvp;        // offset  0, 64 bytes
-    vec4  color;      // offset 64, 16 bytes
-    float roughness;  // offset 80,  4 bytes
-    float metallic;   // offset 84,  4 bytes
+    mat4 mvp;
+    vec4 color;
+    float roughness;
+    float metallic;
 };
 
-// In OnInit — declare the range:
+// In OnInit, declare the range:
 desc.pushConstants = { {
     RHI::ShaderStageFlags::Vertex | RHI::ShaderStageFlags::Fragment,
     /*offset=*/0,
     sizeof(MyPushConstants)
 } };
 
-// In the execute lambda — push per object:
+// In the execute lambda, push per object:
 MyPushConstants pc{
     .mvp       = ctx.viewProjection * worldMatrix,
     .color     = vec4(1.f, 0.5f, 0.2f, 1.f),
@@ -195,7 +195,7 @@ cmd.PushConstants(pc, RHI::ShaderStageFlags::Vertex | RHI::ShaderStageFlags::Fra
 
 ## 3. Transient textures (frame-local intermediates)
 
-Declare in `AddPasses`, use the handle in the same or a later pass. The graph allocates and frees the GPU memory automatically — you never call `CreateTexture` for these.
+Declare in `AddPasses`, use the handle in the same or a later pass. The graph allocates and frees the GPU memory automatically, you never call `CreateTexture` for these.
 
 ```cpp
 void MyRenderingSystem::AddPasses(RG::RenderGraph &graph, FrameContext &ctx) {
@@ -208,7 +208,7 @@ void MyRenderingSystem::AddPasses(RG::RenderGraph &graph, FrameContext &ctx) {
         .debugName = "MyBlurTarget",
     });
 
-    // Pass 1 — downsample SceneColor into the transient target
+    // Pass 1: downsample SceneColor into the transient target
     graph.AddPass(
         "MyBlurDownsample",
         [&ctx, &hBlur](RG::RGPassBuilder &builder) {
@@ -222,7 +222,7 @@ void MyRenderingSystem::AddPasses(RG::RenderGraph &graph, FrameContext &ctx) {
             cmd.Draw(3);
         });
 
-    // Pass 2 — read the blurred result and composite back onto SceneColor
+    // Pass 2: read the blurred result and composite back onto SceneColor
     graph.AddPass(
         "MyBlurComposite",
         [&ctx, &hBlur](RG::RGPassBuilder &builder) {
@@ -247,7 +247,7 @@ void MyRenderingSystem::AddPasses(RG::RenderGraph &graph, FrameContext &ctx) {
 ## 4. Sampling a texture (descriptor set)
 
 ```cpp
-// In OnInit — create the layout and allocate the set:
+// In OnInit, create the layout and allocate the set:
 m_Layout = ctx.CreateDescriptorSetLayout({
     .bindings = { {
         .binding = 0,
@@ -258,7 +258,7 @@ m_Layout = ctx.CreateDescriptorSetLayout({
 });
 m_Set = ctx.AllocateDescriptorSet(*m_Layout);
 
-// In the execute lambda — update the binding then draw:
+// In the execute lambda, update the binding then draw:
 GFX::GfxTexture &tex = reg.GetTexture(hMyTexture);
 m_Set->UpdateBinding(0, tex);
 
@@ -273,7 +273,7 @@ cmd.Draw(3);
 
 ## 5. Drawing objects from the scene (vertex + index buffers)
 
-If you inherit from `RenderingSystemBase` you get `GetOrUploadMesh()` for free — it lazily uploads mesh data to the GPU and caches it, so the same mesh is only uploaded once regardless of how many frames reference it.
+If you inherit from `RenderingSystemBase` you get `GetOrUploadMesh()` for free. It lazily uploads mesh data to the GPU and caches it, so the same mesh is only uploaded once regardless of how many frames reference it.
 
 ```cpp
 void MyRenderingSystem::AddPasses(RG::RenderGraph &graph, FrameContext &ctx) {
@@ -281,8 +281,8 @@ void MyRenderingSystem::AddPasses(RG::RenderGraph &graph, FrameContext &ctx) {
 
     struct MyDrawCall {
         Ref<GFX::GfxMesh> gpuMesh;
-        mat4               mvp;
-        vec4               color;
+        mat4 mvp;
+        vec4 color;
     };
 
     std::vector<MyDrawCall> drawCalls;
@@ -291,7 +291,7 @@ void MyRenderingSystem::AddPasses(RG::RenderGraph &graph, FrameContext &ctx) {
 
     for (auto entity : view) {
         auto &transform = view.get<TransformComponent>(entity);
-        auto &obj       = view.get<MyObjectComponent>(entity);
+        auto &obj = view.get<MyObjectComponent>(entity);
         if (!obj.mesh) continue;
 
         drawCalls.push_back({
@@ -330,7 +330,7 @@ void MyRenderingSystem::AddPasses(RG::RenderGraph &graph, FrameContext &ctx) {
 ## 6. Fullscreen / post-process pass (no vertex input)
 
 ```cpp
-// In OnInit — no vertex input, no depth, no culling:
+// In OnInit, no vertex input, no depth, no culling:
 desc.colorFormats    = { RHI::TextureFormat::RGBA16F };
 desc.depthFormat     = {};
 desc.raster.cullMode = RHI::CullMode::None;
@@ -354,14 +354,14 @@ graph.AddPass(
     });
 ```
 
-The vertex shader for a fullscreen triangle needs no VBO — it computes clip-space positions from `gl_VertexIndex` (0, 1, 2):
+The vertex shader for a fullscreen triangle needs no VBO. It computes clip-space positions from `gl_VertexIndex` (0, 1, 2):
 
 ```glsl
 // Slang / GLSL equivalent
 float2 positions[3] = { float2(-1,-1), float2(3,-1), float2(-1,3) };
-float2 uvs[3]       = { float2(0,0),   float2(2,0),  float2(0,2)  };
+float2 uvs[3] = { float2(0,0), float2(2,0), float2(0,2) };
 out.position = float4(positions[vertexIndex], 0, 1);
-out.uv       = uvs[vertexIndex];
+out.uv = uvs[vertexIndex];
 ```
 
 ---
@@ -374,9 +374,9 @@ Systems attach to a renderer (`Renderer` for 3D, `Renderer2D` for UI/2D). The re
 // In SetupScene() or OnStart():
 auto *renderer = m_RenderPipeline->GetRenderer<Rendering::Renderer>();
 
-renderer->AddSystem<DepthPrepassSystem>();  // runs first  — writes depth
-renderer->AddSystem<GeometrySystem>();      // runs second — reads depth (Load), writes color
-renderer->AddSystem<MyRenderingSystem>();   // runs third  — can Load both color and depth
+renderer->AddSystem<DepthPrepassSystem>(); // runs first, writes depth
+renderer->AddSystem<GeometrySystem>(); // runs second, reads depth (Load), writes color
+renderer->AddSystem<MyRenderingSystem>(); // runs third, can Load both color and depth
 ```
 
 `AddPasses` runs across all systems before `AddFinalPasses` runs across all renderers, so your system will always execute before the swapchain blit.
@@ -399,6 +399,6 @@ renderer->AddSystem<MyRenderingSystem>();   // runs third  — can Load both col
 | Prevent pass culling | `builder.MarkAsSideEffect()` |
 | Get physical texture at execute time | `reg.GetTexture(handle)` |
 | Push per-draw data | `cmd.PushConstants(myStruct, ShaderStageFlags::Vertex)` |
-| Draw indexed mesh | `cmd.BindVertexBuffer` → `cmd.BindIndexBuffer` → `cmd.DrawIndexed(count)` |
+| Draw indexed mesh | `cmd.BindVertexBuffer` -> `cmd.BindIndexBuffer` -> `cmd.DrawIndexed(count)` |
 | Fullscreen triangle | `cmd.Draw(3)` with `noVertexInput = true` pipeline |
 | Debug GPU label | `cmd.PushDebugGroup("name")` / `cmd.PopDebugGroup()` |

@@ -37,7 +37,7 @@ class IRHIDevice {
 };
 ```
 
-All factory methods return `Unique<T>` — the caller takes exclusive ownership.
+All factory methods return `Unique<T>`. The caller takes exclusive ownership.
 
 ---
 
@@ -45,17 +45,17 @@ All factory methods return `Unique<T>` — the caller takes exclusive ownership.
 
 ```cpp
 class IRHIBuffer {
-    void  Write(const void* data, uint64 size, uint64 offset = 0);
+    void Write(const void* data, uint64 size, uint64 offset = 0);
     void* Map();
-    void  Unmap();
-    void  Flush(uint64 size, uint64 offset);
+    void Unmap();
+    void Flush(uint64 size, uint64 offset);
     uint64 GetSize();
     uint32 GetInstanceCount();
     bool   IsMapped();
 };
 ```
 
-Supports instanced UBO patterns via `GetInstanceCount()` — the buffer stores N instances of a struct, and callers index into them with `WriteToIndex()` / `DescriptorInfoForIndex()` at the Vulkan level.
+Supports instanced UBO patterns via `GetInstanceCount()`. The buffer stores N instances of a struct, and callers index into them with `WriteToIndex()` / `DescriptorInfoForIndex()` at the Vulkan level.
 
 ---
 
@@ -171,9 +171,9 @@ struct TextureDesc {
     uint32 width, height;
     TextureFormat format;
     TextureUsage  usage;
-    uint32 mipLevels   = 1;
+    uint32 mipLevels = 1;
     uint32 arrayLayers = 1;
-    SampleCount samples     = SampleCount::x1;
+    SampleCount samples = SampleCount::x1;
     SamplerDesc sampler;
     std::string debugName;
 };
@@ -197,9 +197,9 @@ struct GraphicsPipelineDesc {
 ```
 
 **SamplerDesc** named presets:
-- `SamplerDesc::Texture2D()` — linear filter, repeat wrap
-- `SamplerDesc::RenderTarget()` — linear filter, clamp wrap
-- `SamplerDesc::ShadowMap()` — depth comparison, clamp to border
+- `SamplerDesc::Texture2D()`: linear filter, repeat wrap
+- `SamplerDesc::RenderTarget()`: linear filter, clamp wrap
+- `SamplerDesc::ShadowMap()`: depth comparison, clamp to border
 
 ---
 
@@ -215,10 +215,10 @@ Extends `IRHIDevice`. Creates and owns:
 - Descriptor pools, command pools (one per thread for graphics, shared for compute/transfer)
 
 Key extras over the base interface:
-- Templated allocation helpers: `CreateBuffer<MemoryDomain>()`, `CreateImage<MemoryDomain>()` — bypass `IRHIBuffer` and allocate raw handles for internal use
-- `GetOrCreateThreadLocalGraphicsPool()` — returns a per-thread `VkCommandPool`, lock-free in steady state
-- `SetObjectDebugName()` — Vulkan debug labels visible in RenderDoc / Nsight
-- `SubmitFrame()` path: end-of-frame barriers → submit with semaphores → wait on per-frame fence → `ProcessDeletions()` → present
+- Templated allocation helpers: `CreateBuffer<MemoryDomain>()`, `CreateImage<MemoryDomain>()`. These bypass `IRHIBuffer` and allocate raw handles for internal use.
+- `GetOrCreateThreadLocalGraphicsPool()`: returns a per-thread `VkCommandPool`, lock-free in steady state
+- `SetObjectDebugName()`: Vulkan debug labels visible in RenderDoc / Nsight
+- `SubmitFrame()` path: end-of-frame barriers -> submit with semaphores -> wait on per-frame fence -> `ProcessDeletions()` -> present
 
 ### VulkanSwapchain
 
@@ -258,4 +258,4 @@ class DeletionQueue {
 
 `Deletion::ResourceVariant` covers: `VkPipeline`, `VkShaderModule`, `VkPipelineLayout`, `VkImageView`, `VkSampler`, `VkDescriptorSetLayout`, `VkRenderPass`, `VkFramebuffer`, `VkSemaphore`, `VmaImageDeletion`, `VmaBufferDeletion`, and more.
 
-`ProcessDeletions()` is called automatically by `VulkanDevice::SubmitFrame()` after the per-frame fence wait — resources queued during the frame are freed before the next frame begins, without an extra `vkDeviceWaitIdle`.
+`ProcessDeletions()` is called automatically by `VulkanDevice::SubmitFrame()` after the per-frame fence wait. Resources queued during the frame are freed before the next frame begins, without an extra `vkDeviceWaitIdle`.

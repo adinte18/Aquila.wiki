@@ -8,8 +8,8 @@
 - [Key Patterns & Invariants](Key-Patterns)
 
 ## Rendering
-- [RHI — Render Hardware Interface](RHI)
-- [GFX — Graphics Abstraction Layer](GFX)
+- [RHI (Render Hardware Interface)](RHI)
+- [GFX (Graphics Abstraction Layer)](GFX)
 - [Render Graph](Render-Graph)
 - [Rendering Systems](RenderingSystems)
 

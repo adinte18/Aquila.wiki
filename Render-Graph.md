@@ -13,8 +13,8 @@ For code snippets and usage patterns, see [RenderGraph Usage Guide](RenderGraphS
 | Term | Meaning |
 |------|---------|
 | **Transient resource** | Created and managed by the graph; freed after `Execute()` |
-| **Imported resource** | External — e.g., swapchain image or `RenderPipeline` scene targets |
-| **Handle** | Opaque typed `uint32` — `RGTextureHandle` or `RGBufferHandle` |
+| **Imported resource** | External, e.g. swapchain image or `RenderPipeline` scene targets |
+| **Handle** | Opaque typed `uint32`, either `RGTextureHandle` or `RGBufferHandle` |
 | **Version** | Sub-index encoded in the handle's top 8 bits; incremented on each write |
 | **Side-effect pass** | Kept alive by the culling step even with no tracked outputs (e.g., swapchain blit) |
 
@@ -33,7 +33,7 @@ class RenderGraph {
     RGBufferHandle  ImportBuffer(GfxBuffer*, std::string name);
 
     // Pass registration
-    // setupFn:   called immediately (sync) — receives RGPassBuilder&
+    // setupFn: called immediately (sync), receives RGPassBuilder&
     // executeFn: captured, called during Execute()
     void AddPass(std::string name,
                  Delegate<void(RGPassBuilder&)> setupFn,
@@ -72,7 +72,7 @@ class RGPassBuilder {
 };
 ```
 
-Write calls and `SetColorAttachment` return a **new versioned handle**. The caller must store and use the returned handle for any downstream pass — this is how data hazards are tracked.
+Write calls and `SetColorAttachment` return a **new versioned handle**. The caller must store and use the returned handle for any downstream pass. This is how data hazards are tracked.
 
 ### RGRegistry (`RGRegistry.h`)
 
@@ -85,7 +85,7 @@ class RGRegistry {
 };
 ```
 
-Physical resources are only valid inside an execute lambda — never cache them across frames.
+Physical resources are only valid inside an execute lambda. Never cache them across frames.
 
 ---
 
@@ -100,7 +100,7 @@ hColor_v2 = builder.SetColorAttachment(0, hColor_v1) // lighting writes, version
 hColor_v3 = builder.WriteTexture(hColor_v2, ...)     // composite writes, version 3
 ```
 
-Passing a stale handle (e.g., `hColor_v1` to a pass that needs `hColor_v2`) creates a missing dependency edge — the compiler will either cull the pass or emit barriers in the wrong order.
+Passing a stale handle (e.g., `hColor_v1` to a pass that needs `hColor_v2`) creates a missing dependency edge. The compiler will either cull the pass or emit barriers in the wrong order.
 
 ---
 
@@ -150,4 +150,4 @@ struct RGCompiledGraph {
 
 Transient textures with non-overlapping lifetimes share the same underlying image allocation. The compiler builds a pool of compatible allocations and assigns them by first-fit. Two descriptors are compatible if they have the same format, usage flags, sample count, and dimensions (within tolerance).
 
-This means a texture N, alive only during passes 2–4 and a texture M alive only during passes 6–8 can share VRAM, even though they're different logical resources.
+This means a texture N, alive only during passes 2-4 and a texture M alive only during passes 6-8 can share VRAM, even though they're different logical resources.

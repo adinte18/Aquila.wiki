@@ -50,8 +50,8 @@ bool HasActiveCamera();
 
 **`Get` vs no prefix**: use `Get` when the method returns a stored value or handle. Omit it for computed properties that return new objects.
 ```cpp
-VkDevice GetDevice(); // returns stored handle — Get prefix
-VkFence  CreateFence(bool);   // creates something new — no Get
+VkDevice GetDevice(); // returns stored handle, uses Get prefix
+VkFence CreateFence(bool); // creates something new, no Get prefix
 ```
 
 **Enum members** follow two sub-rules depending on usage:
@@ -112,9 +112,9 @@ return std::make_shared<GfxTexture>(std::move(rhi));
 
 ### When to use `Unique` vs `Ref`
 
-- `Unique<T>` — one clear owner. Use for subsystems, RHI objects inside GFX wrappers, renderers inside `RenderPipeline`.
-- `Ref<T>` — shared across systems. Use for GPU resources that multiple systems hold onto (meshes, textures, pipelines, descriptor sets).
-- Raw pointer / reference — non-owning borrow only. The caller must guarantee the lifetime outlives the borrow. Document this at the call site if it is not obvious.
+- `Unique<T>`: one clear owner. Use for subsystems, RHI objects inside GFX wrappers, renderers inside `RenderPipeline`.
+- `Ref<T>`: shared across systems. Use for GPU resources that multiple systems hold onto (meshes, textures, pipelines, descriptor sets).
+- Raw pointer / reference: non-owning borrow only. The caller must guarantee the lifetime outlives the borrow. Document this at the call site if it is not obvious.
 
 ---
 
@@ -280,7 +280,7 @@ if (!m_GlobalPool->AllocateDescriptor(layout, set)) {
 
 ### No error-code threading
 
-Do not return `bool` or `VkResult` from internal functions to signal failure. Assert, throw, or abort — pick the appropriate level and handle it at the boundary.
+Do not return `bool` or `VkResult` from internal functions to signal failure. Assert, throw, or abort. Pick the appropriate level and handle it at the boundary.
 
 ---
 
@@ -291,7 +291,7 @@ Do not return `bool` or `VkResult` from internal functions to signal failure. As
 GPU resources must never be destroyed while the GPU may still be referencing them. Always route through the deletion queue:
 
 ```cpp
-// Correct — inside a destructor
+// Correct, inside a destructor
 auto& queue = m_Device.GetDeletionQueue();
 if (m_ImageView != VK_NULL_HANDLE) {
     queue.QueueDeletion(m_ImageView);
@@ -406,12 +406,12 @@ m_ImageAllocation = m_Device.CreateImage<MemoryDomain::GPU_ONLY>(
 
 ### When to comment
 
-Comment the *why*, not the *what*. If the code clearly expresses what it does, no comment is needed. If it does something non-obvious — a workaround, a GPU sync invariant, an ordering requirement — explain it:
+Comment the *why*, not the *what*. If the code clearly expresses what it does, no comment is needed. If it does something non-obvious (a workaround, a GPU sync invariant, an ordering requirement), explain it:
 
 ```cpp
 Wait(); // before killing device wait for it, be gentle
 
-// Sampler is owned by the device sampler cache — do not destroy it here
+// Sampler is owned by the device sampler cache, do not destroy it here
 ```
 
 ### Namespace closing braces

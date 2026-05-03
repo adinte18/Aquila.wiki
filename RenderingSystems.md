@@ -45,7 +45,7 @@ class IRenderer {
 };
 ```
 
-`AddPasses` declares the main geometry/lighting/etc. passes. `AddFinalPasses` is called after all renderers have added their main passes — used for blit/post-process operations that must run last (e.g., swapchain blit).
+`AddPasses` declares the main geometry/lighting/etc. passes. `AddFinalPasses` is called after all renderers have added their main passes. It is used for blit/post-process operations that must run last (e.g., swapchain blit).
 
 ### Renderer (3D)
 

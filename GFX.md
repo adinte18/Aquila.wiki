@@ -16,7 +16,7 @@ The primary API surface for all GPU work. Created once per window.
 class GfxContext {
     static Unique<GfxContext> Create(GLFWwindow&);
 
-    // Resource creation — all return Ref<T> for shared ownership
+    // Resource creation, all return Ref<T> for shared ownership
     Ref<GfxBuffer> CreateBuffer(const RHI::BufferDesc&);
     Ref<GfxTexture> CreateTexture(const RHI::TextureDesc&);
     Ref<GfxSwapchain> CreateSwapchain(const RHI::SwapchainDesc&);
@@ -42,7 +42,7 @@ class GfxContext {
 };
 ```
 
-**Ownership model**: `Create*` methods return `Ref<T>` (shared ownership). The device itself (`IRHIDevice`) is held as `Unique` — there is exactly one per `GfxContext`.
+**Ownership model**: `Create*` methods return `Ref<T>` (shared ownership). The device itself (`IRHIDevice`) is held as `Unique`, one per `GfxContext`.
 
 ---
 
@@ -105,7 +105,7 @@ Holds `Unique<IRHIBuffer>`. Provides the same write / map / unmap / flush interf
 
 ## GfxPipeline
 
-Holds `Unique<IRHIPipeline>`. No extra logic — just owns the pipeline handle and queues it to the deletion queue on destruction.
+Holds `Unique<IRHIPipeline>`. No extra logic, just owns the pipeline handle and queues it to the deletion queue on destruction.
 
 ---
 
