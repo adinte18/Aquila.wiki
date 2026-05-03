@@ -102,6 +102,17 @@ hColor_v3 = builder.WriteTexture(hColor_v2, ...)     // composite writes, versio
 
 Passing a stale handle (e.g., `hColor_v1` to a pass that needs `hColor_v2`) creates a missing dependency edge. The compiler will either cull the pass or emit barriers in the wrong order.
 
+## Why versioning? 
+
+Because the graph **needs** to know about write ordering without you telling it explicitly.
+
+When two passes both touch `hSceneColor`, the graph has to figure out that pass B depends on pass A - but how? Both just have "hSceneColor". If handles were plain IDs with no version, the graph can't tell the difference between "I'm reading the result of pass A's write" vs "I'm reading the texture from before pass A ran."
+
+Versioning encodes that causality into the handle itself. When pass A calls SetColorAttachment, it gets back a new handle with an incremented version. Pass B captures that handle. Now the graph can look at the handles and see: pass B's input version = pass A's output version, therefore B depends on A. That's an edge in the dependency graph, which drives both execution order and barrier placement.
+
+Without it you'd have to manually declare "pass B must run after pass A" everywhere. With it, the dependency is implicit in which handle you pass around.
+
+It costs nothing at runtime, it's just bookkeeping during the compile phase.
 ---
 
 ## Compilation Pipeline

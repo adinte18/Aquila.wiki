@@ -32,7 +32,7 @@ You might ask yourself, what is "World" and why doesn't it exist? Well, this is 
 | [RHI](RHI) | Backend interfaces, Vulkan implementation, DeletionQueue |
 | [GFX](GFX) | GfxContext, GfxCommandList, GfxTexture (the C++ GPU API) |
 | [Render Graph](Render-Graph) | Graph architecture, compilation pipeline, execution model |
-| [RenderGraph Usage Guide](RenderGraphUsage) | Code snippets for writing rendering systems and passes |
+| [RenderGraph Usage Guide](RenderGraphSnippets) | Code snippets for writing rendering systems and passes |
 | [Rendering Systems](Rendering-Systems) | RenderPipeline, IRenderer, IRenderingSystem, all built-in systems |
 | [Scene & ECS](Scene-ECS) | Scene, Entity, TransformComponent, MeshComponent, CameraComponent |
 | [UI System](UI-System) | Canvas, View hierarchy, ViewSystem, style system |

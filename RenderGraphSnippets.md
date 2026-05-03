@@ -231,7 +231,7 @@ void MyRenderingSystem::AddPasses(RG::RenderGraph &graph, FrameContext &ctx) {
         },
         [this, hBlur](GFX::GfxCommandList &cmd, RG::RGRegistry &reg) {
             GFX::GfxTexture &blurTex = reg.GetTexture(hBlur); // resolve at execute time
-            m_DescriptorSet->UpdateBinding(0, blurTex);
+            m_DescriptorSet->SetTexture(0, blurTex).Flush();
 
             cmd.BindPipeline(*m_CompositePipeline);
             cmd.BindDescriptorSet(0, *m_DescriptorSet);
@@ -258,14 +258,14 @@ m_Set = ctx.AllocateDescriptorSet(*m_Layout);
 
 // In the execute lambda, update the binding then draw:
 GFX::GfxTexture &tex = reg.GetTexture(hMyTexture);
-m_Set->UpdateBinding(0, tex);
+m_Set->SetTexture(0, tex).Flush();
 
 cmd.BindPipeline(*m_Pipeline);
 cmd.BindDescriptorSet(0, *m_Set);
 cmd.Draw(3);
 ```
 
-> **Why update every frame?** Transient textures may alias to different physical allocations each frame. Always call `UpdateBinding` inside the execute lambda, not in `OnInit`.
+> **Why update every frame?** Transient textures may alias to different physical allocations each frame. Always call `SetTexture` / `SetBuffer` + `Flush` inside the execute lambda, not in `OnInit`.
 
 ---
 
@@ -344,7 +344,7 @@ graph.AddPass(
     },
     [this, hSceneColor = ctx.hSceneColor](GFX::GfxCommandList &cmd, RG::RGRegistry &reg) {
         GFX::GfxTexture &input = reg.GetTexture(hSceneColor);
-        m_Set->UpdateBinding(0, input);
+        m_Set->SetTexture(0, input).Flush();
 
         cmd.BindPipeline(*m_Pipeline);
         cmd.BindDescriptorSet(0, *m_Set);
@@ -369,12 +369,12 @@ out.uv = uvs[vertexIndex];
 Systems attach to a renderer (`Renderer` for 3D, `Renderer2D` for UI/2D). The renderer calls `AddPasses` on each of its systems in registration order, so order matters.
 
 ```cpp
-// In SetupScene() or OnStart():
-auto *renderer = m_RenderPipeline->GetRenderer<Rendering::Renderer>();
+// When setting up the pipeline, Add<T>() returns a reference you can use immediately:
+auto &renderer = m_RenderPipeline->Add<Rendering::Renderer>();
 
-renderer->AddSystem<DepthPrepassSystem>(); // runs first, writes depth
-renderer->AddSystem<GeometrySystem>(); // runs second, reads depth (Load), writes color
-renderer->AddSystem<MyRenderingSystem>(); // runs third, can Load both color and depth
+renderer.AddSystem<DepthPrepassSystem>(); // runs first, writes depth
+renderer.AddSystem<GeometrySystem>(); // runs second, reads depth (Load), writes color
+renderer.AddSystem<MyRenderingSystem>(); // runs third, can Load both color and depth
 ```
 
 `AddPasses` runs across all systems before `AddFinalPasses` runs across all renderers, so your system will always execute before the swapchain blit.

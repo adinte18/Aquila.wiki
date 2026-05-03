@@ -71,8 +71,8 @@ private:
 
 ```cpp
 class IRenderingSystem {
-    virtual void OnInit(GfxContext&, Device&) = 0;
-    virtual void AddPasses(RenderGraph&, const FrameContext&) = 0;
+    virtual void OnInit(GfxContext&) = 0;
+    virtual void AddPasses(RenderGraph&, FrameContext&) = 0;
     virtual void OnResize(uint32 w, uint32 h) {}
     virtual void OnShutdown() {}
 };
@@ -80,12 +80,10 @@ class IRenderingSystem {
 
 ### RenderingSystemBase
 
-Extends `IRenderingSystem` with mesh caching and descriptor management:
+Extends `IRenderingSystem` with mesh caching and a stored `GfxContext` pointer:
 
-- Lazy mesh upload: first time a `Mesh*` is seen, uploads vertex/index data to GPU
-- Per-scene descriptor set management: `AllocateDescriptorSetsForScene()`, `UpdateDescriptorsForScene()`
-- Dirty tracking: `needsUpdate[frameIndex]` prevents redundant descriptor writes
-- Helper writers: `BindUniformBuffer()`, `BindTexture()`, `BindTextureArray()`
+- `m_Ctx`: set during `OnInit`, so subclasses don't need to store it separately
+- `GetOrUploadMesh(Ref<Mesh>)`: uploads vertex/index data to the GPU on first call and caches the result by pointer. The same mesh is only uploaded once regardless of how many frames or systems reference it.
 
 ### Rendering Systems
 

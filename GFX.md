@@ -111,4 +111,4 @@ Holds `Unique<IRHIPipeline>`. No extra logic, just owns the pipeline handle and 
 
 ## GfxDescriptorSetLayout / GfxDescriptorSet
 
-Thin wrappers. `GfxDescriptorSet` adds `UpdateBinding(uint32 slot, GfxTexture&)` and `UpdateBinding(uint32 slot, GfxBuffer&)` convenience methods that forward to the underlying RHI descriptor write path.
+Thin wrappers. `GfxDescriptorSet` exposes `SetTexture(uint32 binding, GfxTexture&)` and `SetBuffer(uint32 binding, GfxBuffer&, uint64 offset, uint64 range)` for writing bindings. Both return `GfxDescriptorSet&` for chaining. Call `Flush()` after setting bindings to commit the writes to the GPU.
