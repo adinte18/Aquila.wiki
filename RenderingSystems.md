@@ -11,7 +11,7 @@ class RenderPipeline {
     RenderPipeline(GfxContext&, uint32 width, uint32 height);
 
     template<typename T, typename... Args>
-    T& Add(Args&&...);         // creates T, calls T::OnInit(ctx), stores in m_Renderers
+    T& Add(Args&&...); // creates T, calls T::OnInit(ctx), stores in m_Renderers
 
     void Render(GfxCommandList&, Scene&, f32 deltaTime);
     void Resize(uint32 width, uint32 height);
@@ -19,13 +19,13 @@ class RenderPipeline {
     GfxTexture& GetOutput(); // returns scene color texture
 
 private:
-    void RebuildTargets();   // reset + recreate SceneColor (RGBA16F) and Depth (Depth32)
+    void RebuildTargets(); // reset + recreate SceneColor (RGBA16F) and Depth (Depth32)
     void BuildFrameContext(Scene&, f32 dt, FrameContext& out);
 
     GfxContext& m_Ctx;
     RenderGraph m_Graph;
-    Ref<GfxTexture> m_SceneColor;   // RGBA16F, ColorAttachment | Sampled
-    Ref<GfxTexture> m_DepthTex;     // Depth32, DepthAttachment
+    Ref<GfxTexture> m_SceneColor; // RGBA16F, ColorAttachment | Sampled
+    Ref<GfxTexture> m_DepthTex;  // Depth32, DepthAttachment
     uint32 m_Width, m_Height;
     std::vector<Unique<IRenderer>> m_Renderers;
 };
@@ -91,8 +91,13 @@ Extends `IRenderingSystem` with mesh caching and descriptor management:
 
 | System | Responsibility |
 |--------|---------------|
-| `DepthPrepassSystem` | Early-Z pass; writes depth buffer to reduce overdraw in later passes |
-| `GeometrySystem` | Opaque mesh rendering; populates G-buffer or writes directly to scene color |
+| `DepthPrepassSystem` | Early-Z pass, writes depth buffer to reduce overdraw in later passes |
+| `CascadedShadowMapsSystem` | Renders depth maps from each shadow cascade's light perspective |
+| `SkyboxRenderingSystem` | Renders the environment cubemap behind all geometry |
+| `GeometrySystem` | Opaque mesh rendering, reads depth from prepass, writes to scene color |
+| `LightingRenderingSystem` | Accumulates directional, point, and spot lights; reads shadow maps |
+| `CompositeRenderingSystem` | Tone-mapping, exposure correction, and post-processing over scene color |
+| `GizmoRenderingSystem` | Debug overlays: bounding boxes, axes, camera frustums (editor builds only) |
 
 ### Renderer2D
 
@@ -129,6 +134,4 @@ class QuadBatcher {
 };
 ```
 
-Pipelines are cached per format-combo (color format × depth format × sample count) so `Begin()` with different attachment configs is supported without recreation.
-
-WIP
+Pipelines are cached per format-combo (color format x depth format x sample count) so `Begin()` with different attachment configs is supported without recreation.
