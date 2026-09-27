@@ -1,164 +1,216 @@
 # Render Graph
 
-**Location**: `Include/Aquila/Graphics/RenderGraph/`, `Source/Aquila/Graphics/RenderGraph/`
+Namespace `Aquila::Graphics::RG`, headers in `Aquila/Graphics/RenderGraph/`.
 
-The render graph separates pass *declaration* from pass *execution*. Systems describe what resources they read and write; the graph works out barriers, resource lifetimes, and memory aliasing automatically.
+Every frame, each rendering system adds passes to the graph. A pass says which textures and buffers it reads and writes. The graph orders the passes, inserts the barriers, allocates temporary textures and shares their memory when their lifetimes don't overlap. You never write a barrier by hand.
 
-For code snippets and usage patterns, see [RenderGraph Usage Guide](RenderGraphSnippets).
+![](Images/render-graph.png)
 
----
+The render pipeline compiles, executes and resets the graph for you. You only write `add_passes`.
 
-## Concepts
-
-| Term | Meaning |
-|------|---------|
-| **Transient resource** | Created and managed by the graph; freed after `Execute()` |
-| **Imported resource** | External, e.g. swapchain image or `RenderPipeline` scene targets |
-| **Handle** | Opaque typed `uint32`, either `RGTextureHandle` or `RGBufferHandle` |
-| **Version** | Sub-index encoded in the handle's top 8 bits; incremented on each write |
-| **Side-effect pass** | Kept alive by the culling step even with no tracked outputs (e.g., swapchain blit) |
-
----
-
-## API
-
-### RenderGraph (`RGGraph.h`)
+## A pass
 
 ```cpp
-class RenderGraph {
-    // Resource declaration
-    RGTextureHandle DeclareTexture(const RGTextureDesc&);
-    RGBufferHandle  DeclareBuffer(const RGBufferDesc&);
-    RGTextureHandle ImportTexture(GfxTexture*, std::string name);
-    RGBufferHandle  ImportBuffer(GfxBuffer*, std::string name);
+void MySystem::add_passes(RG::RenderGraph &graph, FrameContext &ctx) {
+	graph.add_pass(
+		"MyPass",
+		[&ctx](RG::RGPassBuilder &builder) {
+			ctx.h_scene_color = builder.set_color_attachment(0, ctx.h_scene_color, RG::AttachmentLoadOp::Load);
+			builder.set_depth_attachment(ctx.h_depth, RG::AttachmentLoadOp::Load, RG::AttachmentStoreOp::Store,
+										 RG::AttachmentLoadOp::DontCare, RG::AttachmentStoreOp::DontCare, true);
+		},
+		[this](GFX::GfxCommandList &cmd, RG::RGRegistry &) {
+			cmd.bind_pipeline(m_pipeline->get());
+			cmd.draw(3);
+		});
+}
+```
 
-    // Pass registration
-    // setupFn: called immediately (sync), receives RGPassBuilder&
-    // executeFn: captured, called during Execute()
-    void AddPass(std::string name,
-                 Delegate<void(RGPassBuilder&)> setupFn,
-                 Delegate<void(GfxCommandList&, RGRegistry&)> executeFn);
+`add_pass` takes two functions:
 
-    void Compile(GfxContext&);     // build execution schedule
-    void Execute(GfxCommandList&); // replay compiled schedule
-    void Reset();                  // release transient resources
+- Setup runs right away. Declare what the pass reads and writes. No GPU work here.
+- Execute runs later, while the frame is recorded. Record commands here. Capture what you need by value, because the setup scope is gone by then.
+
+## The one rule
+
+Every write returns a new handle. Always store it:
+
+```cpp
+ctx.h_scene_color = builder.set_color_attachment(0, ctx.h_scene_color, RG::AttachmentLoadOp::Load);
+```
+
+That's how the graph knows your pass comes after the one that wrote the texture before you. If you keep the old handle, later passes read the wrong version and the order breaks. Reads, and depth attachments with `read_only = true`, don't create a new handle.
+
+## A full system
+
+```cpp
+#include "Aquila/Rendering/Systems/RenderingSystemBase.h"
+#include "Aquila/Graphics/Shader/ReloadablePipeline.h"
+
+class FogSystem final : public Aquila::Rendering::RenderingSystemBase {
+  public:
+	void on_init(GFX::GfxContext &ctx) override;
+	void add_passes(RG::RenderGraph &graph, FrameContext &ctx) override;
+
+  private:
+	Ref<Graphics::Shader::ReloadablePipeline> m_pipeline;
 };
 ```
 
-### RGPassBuilder (`RGPassBuilder.h`)
+```cpp
+void FogSystem::on_init(GFX::GfxContext &ctx) {
+	RenderingSystemBase::on_init(ctx);
 
-Called inside `setupFn`. Declares resource accesses for a single pass.
+	const std::string shader = SharedConstants::SHADERS_DIR + "Fog.slang";
+	m_pipeline = Graphics::Shader::ReloadablePipeline::create(ctx, shader, [shader](GFX::GfxContext &build_ctx) {
+		std::vector<RHI::VulkanCompiledStage> stages;
+		std::string error;
+		if (!RHI::VulkanShaderCompiler::compile_file(shader, stages, error)) {
+			AQUILA_LOG_ERROR("Fog shader: {}", error);
+			return Ref<GFX::GfxPipeline>{};
+		}
+
+		RHI::GraphicsPipelineDesc desc{};
+		for (auto &stage : stages) {
+			RHI::ShaderStageDesc stage_desc{ .spirv = stage.spirv, .entry_point = stage.entry_point_name };
+			if (stage.stage == VK_SHADER_STAGE_VERTEX_BIT) {
+				stage_desc.stage = RHI::ShaderStageFlags::Vertex;
+				desc.vertex_shader = stage_desc;
+			} else {
+				stage_desc.stage = RHI::ShaderStageFlags::Fragment;
+				desc.fragment_shader = stage_desc;
+			}
+		}
+		desc.no_vertex_input = true;
+		desc.raster.cull_mode = RHI::CullMode::None;
+		desc.color_formats = { RHI::TextureFormat::RGBA16F };
+		desc.depth_format = RHI::TextureFormat::Depth32;
+		return build_ctx.create_graphics_pipeline(desc);
+	});
+}
+```
+
+`ReloadablePipeline` rebuilds the pipeline when the shader file changes, in debug builds. Add the system with `engine.get_renderer().add_system<FogSystem>()`.
+
+## Temporary textures
+
+Declare them in `add_passes`. The graph creates and frees them.
 
 ```cpp
-class RGPassBuilder {
-    RGTextureHandle ReadTexture(RGTextureHandle, ResourceState);
-    RGTextureHandle WriteTexture(RGTextureHandle, ResourceState); // returns new versioned handle
+RG::RGTextureHandle half = graph.declare_texture({
+	.width = ctx.width / 2,
+	.height = ctx.height / 2,
+	.format = RHI::TextureFormat::RGBA16F,
+	.debug_name = "HalfRes",
+});
 
-    RGBufferHandle ReadBuffer(RGBufferHandle, ResourceState);
-    RGBufferHandle WriteBuffer(RGBufferHandle, ResourceState);    // returns new versioned handle
-
-    RGTextureHandle SetColorAttachment(uint32 slot, RGTextureHandle,
-                                       AttachmentLoadOp, AttachmentStoreOp,
-                                       ClearColor clear = {});
-    RGTextureHandle SetDepthAttachment(RGTextureHandle,
-                                       AttachmentLoadOp depthLoad,
-                                       AttachmentStoreOp depthStore,
-                                       AttachmentLoadOp stencilLoad,
-                                       AttachmentStoreOp stencilStore,
-                                       bool readOnly = false,
-                                       ClearDepth clear = {});
-
-    void MarkAsSideEffect(); // prevent culling even with no live tracked outputs
-};
+graph.add_pass(
+	"Downsample",
+	[&](RG::RGPassBuilder &builder) {
+		builder.read_texture(ctx.h_scene_color);
+		half = builder.set_color_attachment(0, half, RG::AttachmentLoadOp::DontCare);
+	},
+	[this, source = ctx.h_scene_color](GFX::GfxCommandList &cmd, RG::RGRegistry &registry) {
+		m_set->set_texture(0, registry.get_texture(source)).flush();
+		cmd.bind_pipeline(m_downsample->get());
+		cmd.bind_descriptor_set(0, *m_set);
+		cmd.draw(3);
+	});
 ```
 
-Write calls and `SetColorAttachment` return a **new versioned handle**. The caller must store and use the returned handle for any downstream pass. This is how data hazards are tracked.
+Get the real texture with `registry.get_texture(handle)` inside execute, never earlier, and bind it every frame. The graph may give a temporary texture different memory each frame.
 
-### RGRegistry (`RGRegistry.h`)
-
-Passed to `executeFn` at execution time. Resolves handles to actual GPU resources:
+## Push constants
 
 ```cpp
-class RGRegistry {
-    GfxTexture& GetTexture(RGTextureHandle);
-    GfxBuffer&  GetBuffer(RGBufferHandle);
+struct FogConstants {
+	Vec4 color;
+	F32 density;
 };
+
+desc.push_constants = { { RHI::ShaderStageFlags::Fragment, 0, sizeof(FogConstants) } };
+
+cmd.push_constants(FogConstants{ .color = m_color, .density = 0.02F }, RHI::ShaderStageFlags::Fragment);
 ```
 
-Physical resources are only valid inside an execute lambda. Never cache them across frames.
+## Drawing scene meshes
 
----
-
-## Handle Versioning
-
-Handles encode both a **slot index** (bottom 24 bits) and a **version** (top 8 bits). Every write produces a new version on the same slot, so both the old and new handle point at the same physical memory, but the graph sees them as distinct nodes in the dependency DAG.
-
-```
-hColor_v0 = graph.ImportTexture(sceneColor)          // imported, version 0
-hColor_v1 = builder.SetColorAttachment(0, hColor_v0) // geometry writes, version 1
-hColor_v2 = builder.SetColorAttachment(0, hColor_v1) // lighting writes, version 2
-hColor_v3 = builder.WriteTexture(hColor_v2, ...)     // composite writes, version 3
-```
-
-Passing a stale handle (e.g., `hColor_v1` to a pass that needs `hColor_v2`) creates a missing dependency edge. The compiler will either cull the pass or emit barriers in the wrong order.
-
-## Why versioning? 
-
-Because the graph **needs** to know about write ordering without you telling it explicitly.
-
-When two passes both touch `hSceneColor`, the graph has to figure out that pass B depends on pass A - but how? Both just have "hSceneColor". If handles were plain IDs with no version, the graph can't tell the difference between "I'm reading the result of pass A's write" vs "I'm reading the texture from before pass A ran."
-
-Versioning encodes that causality into the handle itself. When pass A calls SetColorAttachment, it gets back a new handle with an incremented version. Pass B captures that handle. Now the graph can look at the handles and see: pass B's input version = pass A's output version, therefore B depends on A. That's an edge in the dependency graph, which drives both execution order and barrier placement.
-
-Without it you'd have to manually declare "pass B must run after pass A" everywhere. With it, the dependency is implicit in which handle you pass around.
-
-It costs nothing at runtime, it's just bookkeeping during the compile phase.
----
-
-## Compilation Pipeline
-
-`RGCompiler::Compile(passes, registry, ctx)` produces an `RGCompiledGraph` in seven steps:
-
-1. **Dependency Graph** will build adjacency list from versioned handle producer/consumer pairs
-2. **Topological Sort** is DFS-based, detects and reports cycles
-3. **Culling** will remove passes with no live outputs (side-effect passes survive)
-4. **Lifetime Analysis** will analyse each resource, find first-use and last-use pass indices
-5. **Resource Aliasing** will reuse transient allocations with non-overlapping lifetimes (helps reduce peak VRAM)
-6. **Barrier Inference** will emit `ResourceState` transitions between each pair of consecutive accesses
-7. **RenderPass Creation** will create renderpasses from color + depth attachment sequences
-
-### Compiled Output (`RGCompiledGraph`)
+Collect draws in `add_passes`, move them into execute:
 
 ```cpp
-struct RGCompiledGraph {
-    bool valid;
-    std::vector<uint32> passOrder; // culled, sorted pass indices
-    std::vector<RGTexBarrier> texBarriers; // flat SoA
-    std::vector<uint32> passTexBarStart; // per-pass offset into texBarriers
-    std::vector<RGBufBarrier> bufBarriers;
-    std::vector<uint32> passBufBarStart;
-    std::vector<Ref<GfxRenderPass>> passRenderPasses; // null for compute/copy passes
-    std::vector<Ref<GfxTexture>> transientTextures;  // kept alive through Execute()
-    std::vector<Ref<GfxBuffer>> transientBuffers;
+struct Draw {
+	Ref<GFX::GfxMesh> mesh;
+	Mat4 mvp;
 };
+
+std::vector<Draw> draws;
+ctx.scene->get_entity_manager()->for_each<TransformComponent, MeshComponent>(
+	[&](TransformComponent &transform, MeshComponent &mesh) {
+		if (mesh.is_valid()) {
+			draws.push_back({ get_or_upload_mesh(mesh.data), ctx.view_projection * transform.get_world_matrix() });
+		}
+	});
+
+graph.add_pass(
+	"MyMeshes",
+	[&ctx](RG::RGPassBuilder &builder) {
+		ctx.h_scene_color = builder.set_color_attachment(0, ctx.h_scene_color, RG::AttachmentLoadOp::Load);
+	},
+	[this, draws = std::move(draws)](GFX::GfxCommandList &cmd, RG::RGRegistry &) {
+		cmd.bind_pipeline(m_pipeline->get());
+		for (const Draw &draw : draws) {
+			cmd.push_constants(draw.mvp);
+			cmd.bind_vertex_buffer(draw.mesh->get_vertex_buffer());
+			cmd.bind_index_buffer(draw.mesh->get_index_buffer());
+			cmd.draw_indexed(draw.mesh->get_index_count());
+		}
+	});
 ```
 
 ---
 
-## Execution
+## RenderGraph
 
-`RenderGraph::Execute(cmd)` replays `passOrder`:
+| Method | Description |
+|--------|-------------|
+| `add_pass(name, setup, execute)` | Adds a pass |
+| `declare_texture(const RGTextureDesc &)` | Temporary texture for this frame |
+| `declare_buffer(const RGBufferDesc &)` | Temporary buffer for this frame |
+| `import_texture(GfxTexture *, name, initial_state)` | Makes a texture you own usable in passes |
+| `import_buffer(GfxBuffer *, name, initial_state)` | Same for buffers |
 
-1. Emit texture barriers from `texBarriers[passTexBarStart[i] .. passTexBarStart[i+1]]`
-2. Emit buffer barriers from `bufBarriers[passBufBarStart[i] .. passBufBarStart[i+1]]`
-3. If `passRenderPasses[i]` is non-null: begin renderpass
-4. Call `pass.executeFn(cmd, registry)`
-5. End renderpass if active
+## RGPassBuilder
 
----
+| Method | Returns | Description |
+|--------|---------|-------------|
+| `read_texture(handle, state = ShaderRead)` | Same handle | Sampled or read in the pass |
+| `write_texture(handle, state = ColorAttachment)` | New handle | Written in the pass |
+| `read_buffer(handle, state = ShaderRead)` | Same handle | Read in the pass |
+| `write_buffer(handle, state = UnorderedAccess)` | New handle | Written in the pass |
+| `set_color_attachment(slot, handle, load = Clear, store = Store, clear = {})` | New handle | Render target at `slot` |
+| `set_depth_attachment(handle, depth_load = Clear, depth_store = Store, stencil_load = DontCare, stencil_store = DontCare, read_only = false, clear = {})` | New handle, same if read only | Depth target |
+| `mark_as_side_effect()` | | Keep the pass even if nothing reads its output |
 
-## Resource Aliasing
+The graph drops passes whose output nobody uses. Call `mark_as_side_effect()` when your pass writes something the graph can't see.
 
-Transient textures with non-overlapping lifetimes share the same underlying image allocation. The compiler builds a pool of compatible allocations and assigns them by first-fit. Two descriptors are compatible if they have the same format, usage flags, sample count, and dimensions (within tolerance).
+## RGRegistry
 
-This means a texture N, alive only during passes 2-4 and a texture M alive only during passes 6-8 can share VRAM, even though they're different logical resources.
+Passed to execute.
+
+| Method | Description |
+|--------|-------------|
+| `get_texture(handle)` | The `GfxTexture` behind a handle |
+| `get_buffer(handle)` | The `GfxBuffer` behind a handle |
+| `get_texture_desc(handle)` | Its description |
+
+## Types
+
+**RGTextureDesc**: `width`, `height`, `mip_levels = 1`, `array_layers = 1`, `format = RGBA8`, `usage = ColorAttachment | Sampled`, `samples = X1`, `debug_name`.
+
+**RGBufferDesc**: `size`, `usage`, `domain = GpuOnly`, `debug_name`.
+
+**AttachmentLoadOp**: `Load` keeps what is there, `Clear` clears it, `DontCare` leaves it undefined.
+
+**AttachmentStoreOp**: `Store` keeps the result, `DontCare` throws it away.
+
+**ClearColor**: `color` (`Vec4`). **ClearDepth**: `depth = 1`, `stencil = 0`.
