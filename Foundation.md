@@ -70,13 +70,13 @@ AQUILA_LOG_ERROR("Shader failed: {}", error);
 
 `AQUILA_LOG_TRACE`, `AQUILA_LOG_DEBUG`, `AQUILA_LOG_INFO`, `AQUILA_LOG_WARNING`, `AQUILA_LOG_ERROR`, `AQUILA_LOG_CRITICAL`.
 
-Change the level with `Foundation::Logger::set_log_level(Foundation::LogLevel::Warning)`.
+Change the level with `Foundation::Logger::set_log_level(Foundation::LogLevel::Warning)`. The default is `Debug` in debug builds and `Info` otherwise. `Logger::set_sink(&stream)` redirects everything, see the [Foundation Manual](Foundation-Manual) before you use it.
 
 ## Macros
 
 | Macro | Description |
 |-------|-------------|
-| `AQUILA_ASSERT(condition, message)` | Stops in debug builds when `condition` is false |
+| `AQUILA_ASSERT(condition, message)` | Terminates the app when `condition` is false, in every build |
 | `AQUILA_NONCOPYABLE(Type)` | Deletes copy |
 | `AQUILA_NONMOVEABLE(Type)` | Deletes move |
 | `BIT(n)` | `1 << n`, for flag enums |
@@ -118,6 +118,8 @@ Registry::init();
 Registry::get()->do_something();
 Registry::shutdown();
 ```
+
+The instance lives inside the engine library, so every module and executable sees the same one. Which engine singletons exist when is in the [Foundation Manual](Foundation-Manual).
 
 ## Strings
 

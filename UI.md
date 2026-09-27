@@ -2,6 +2,8 @@
 
 Namespace `Aquila::UI::Core`, headers in `Aquila/UI/`.
 
+This is the reference. For how it all works and what to watch out for, start with the [UI Manual](UI-Manual).
+
 The UI is a tree of views. You build it in code or load it from an `.aqlayout` XML file, style it with `.aqstyle` files that look like CSS, and it lays itself out like flexbox. It only redraws what changed.
 
 ```cpp
@@ -25,18 +27,10 @@ reset->on_click.connect([exposure] { exposure->set_value(1.F); });
 
 ## Setup
 
-The editor already runs the UI. Without the editor, create a `UIHost` in your module and feed it updates and events.
+Where your UI goes and how to set it up depends on whether the editor is loaded. Read [UI Manual](UI-Manual) first. In short:
 
-```cpp
-m_ui = std::make_unique<UIHost>(UIHostDesc{
-	.renderer_2d = engine.get_renderer_2d(),
-	.width = engine.get_window().get_width(),
-	.height = engine.get_window().get_height(),
-});
-
-void MyModule::on_pre_render(F32 delta_time) { m_ui->update(delta_time); }
-void MyModule::on_event(Platform::Events::Event &event) { m_ui->on_event(event); }
-```
+- Inside the editor, add views to `CanvasManager::get()->get_layer(UILayer::ScreenOverlay)`. It draws above the editor and the editor has loaded its styles into it.
+- Standalone, initialize `FontManager`, create one `UIHost`, load stylesheets into your canvas, and call `update` and `on_event` from your module.
 
 ## Layers
 
@@ -46,8 +40,8 @@ Each layer is a separate `Canvas` with its own tree and stylesheet. Get one with
 |-------|-------|
 | `UILayer::WorldSpace` | Into the scene image, for UI attached to objects |
 | `UILayer::ScreenCamera` | Into the scene image, on top of it |
-| `UILayer::ScreenOverlay` | Over the final frame |
 | `UILayer::Editor` | The editor itself |
+| `UILayer::ScreenOverlay` | Over everything, including the editor |
 
 ## Canvas
 

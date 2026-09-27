@@ -27,13 +27,20 @@ class StatsWindow final : public Editor::EditorWindow {
 };
 ```
 
-Register it in `EditorModule::register_windows()`:
+Register it from your module. Keep the editor module that `add_module` returns and hand it to yours:
 
 ```cpp
-m_windows->add<StatsWindow>({ .id = "stats", .title = "Stats", .icon = "info", .group = "Diagnostics" });
+auto &editor = app.add_module<Editor::EditorModule>();
+app.add_module<StatsModule>(editor);
 ```
 
-It now shows up in the editor switcher of every panel. Icons are [Lucide](https://lucide.dev/icons) SVGs. Drop a new one into `Resources/Engine/UI/Icons` to use it. Other modules can't register windows yet.
+```cpp
+void StatsModule::on_attach(Aquila::Application::EngineContext &engine) {
+	m_editor.add_window<StatsWindow>({ .id = "stats", .title = "Stats", .icon = "info", .group = "Diagnostics" });
+}
+```
+
+It now shows up in the editor switcher of every panel. Registering before the editor has opened a project is fine: the window is added as soon as the editor UI exists. Icons are [Lucide](https://lucide.dev/icons) SVGs. Drop a new one into `Resources/Engine/UI/Icons` to use it.
 
 ## EditorWindow
 
@@ -84,9 +91,19 @@ It now shows up in the editor switcher of every panel. Icons are [Lucide](https:
 | `on_entity_transformed(Entity)` | The transform is changing, every frame of a drag |
 | `on_scene_replaced()` | A different scene was loaded |
 
+## EditorModule
+
+`#include "Core/EditorModule.h"`
+
+| Method | Description |
+|--------|-------------|
+| `add_window<T>(EditorWindowType)` | Registers a window type |
+| `add_window_type(EditorWindowType)` | Same, with your own `create` function |
+| `add_workspace(name, layout)` | Registers a workspace and adds its tab |
+
 ## Workspaces
 
-Named layouts, registered in `EditorModule::register_workspaces()`.
+Named layouts. Built-in ones are registered in `EditorModule::register_workspaces()`, yours with `add_workspace`.
 
 ```cpp
 using namespace Aquila::UI::Core::DockLayout;

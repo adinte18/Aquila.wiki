@@ -39,7 +39,7 @@ Systems run in the order they were added. The built-in ones are added first:
 | `get_width()`, `get_height()` | Render size |
 | `get_pass_timings()` | GPU time of every pass, in milliseconds |
 | `get_gpu_frame_milliseconds()` | GPU time of the whole frame |
-| `add<T>(args...)` | Adds a renderer. The application already adds `Renderer` and `Renderer2D`. |
+| `add<T>(args...)` | Adds a renderer. The application already adds `Renderer` and `OverlayRenderer`. |
 
 ## RenderSettings
 

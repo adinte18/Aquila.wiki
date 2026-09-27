@@ -174,7 +174,7 @@ ComponentRegistry::instance()
 	.property("Enabled", &SpinComponent::enabled);
 ```
 
-The inspector only lists the components named in `k_component_order` in `Editor/Source/UI/Panels/InspectorPanel.cpp`, so add `"Spin"` there as well.
+The inspector shows it on every entity that has it, after the built-in components. If it is default constructible and removable, it is also listed under Other in the Add Component menu.
 
 ## ComponentRegistry
 

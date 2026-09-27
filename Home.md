@@ -2,11 +2,14 @@
 
 Aquila is a Vulkan rendering engine and real-time sandbox written in C++20. It is not a game engine. It is a small core with extension points: modules, components, rendering systems and editor windows. The editor itself is one of those modules.
 
+New here? The [Manual](Manual) is organised by task: creating a module, building UI, adding a render pass.
+
 ## Pages
 
 | Page | Covers |
 |------|--------|
 | [Getting Started](Getting-Started) | Build, run, write a first module |
+| [Manual](Manual) | Task guides for every module: Foundation, Platform, Scene, GFX, Graphics, Rendering, RHI, UI, render passes |
 | [Application](Application) | Application, modules, EngineContext, events, input |
 | [Scene](Scene) | Scene, Entity, EntityManager |
 | [Components](Components) | Built-in components, exposing your own to the inspector |

@@ -70,4 +70,4 @@ add_executable(Hello main.cpp)
 aquila_link_engine(Hello)
 ```
 
-Next: [Application](Application) for every hook, [Scene](Scene) to create entities.
+Next: the [Manual](Manual) walks through modules, UI and render passes. [Application](Application) lists every hook, [Scene](Scene) shows how to create entities.

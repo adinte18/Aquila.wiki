@@ -93,7 +93,7 @@ The only engine surface a module sees.
 | `get_scene()` | The active `SceneManagement::Scene` |
 | `get_render_pipeline()` | The `Rendering::RenderPipeline` |
 | `get_renderer()` | The 3D `Rendering::Renderer`. Add your own rendering systems here. |
-| `get_renderer_2d()` | The 2D `Rendering::Renderer2D` |
+| `get_overlay_renderer()` | The `Rendering::OverlayRenderer`, which runs 2D rendering systems such as the UI |
 | `get_object_picking()` | The `Rendering::ObjectPickingSystem` |
 | `get_render_output()` | The scene color texture the pipeline renders into |
 | `get_window_host()` | `Rendering::IRenderWindowHost`, for opening extra OS windows |

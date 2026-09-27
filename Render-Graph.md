@@ -6,7 +6,7 @@ Every frame, each rendering system adds passes to the graph. A pass says which t
 
 ![](Images/render-graph.png)
 
-The render pipeline compiles, executes and resets the graph for you. You only write `add_passes`.
+The render pipeline compiles, executes and resets the graph for you. You only write `add_passes`. For a step by step walkthrough see [Adding a Render Pass](Guide-Render-Pass), for what the graph does internally see [How the Render Graph Works](Render-Graph-Internals).
 
 ## A pass
 
@@ -110,15 +110,18 @@ graph.add_pass(
 		builder.read_texture(ctx.h_scene_color);
 		half = builder.set_color_attachment(0, half, RG::AttachmentLoadOp::DontCare);
 	},
-	[this, source = ctx.h_scene_color](GFX::GfxCommandList &cmd, RG::RGRegistry &registry) {
-		m_set->set_texture(0, registry.get_texture(source)).flush();
+	[this, source = ctx.h_scene_color, slot = ctx.frame_slot](GFX::GfxCommandList &cmd, RG::RGRegistry &registry) {
+		GFX::GfxDescriptorSet &set = *m_sets[slot];
+		set.set_texture(0, registry.get_texture(source)).flush();
 		cmd.bind_pipeline(m_downsample->get());
-		cmd.bind_descriptor_set(0, *m_set);
+		cmd.bind_descriptor_set(0, set);
 		cmd.draw(3);
 	});
 ```
 
 Get the real texture with `registry.get_texture(handle)` inside execute, never earlier, and bind it every frame. The graph may give a temporary texture different memory each frame.
+
+`m_sets` holds one descriptor set per frame in flight (`std::array<Ref<GFX::GfxDescriptorSet>, SharedConstants::MAX_FRAMES_IN_FLIGHT>`). Two frames are on the GPU at once, so rewriting a single set would change it under the previous frame.
 
 ## Push constants
 
@@ -205,12 +208,12 @@ Passed to execute.
 
 ## Types
 
-**RGTextureDesc**: `width`, `height`, `mip_levels = 1`, `array_layers = 1`, `format = RGBA8`, `usage = ColorAttachment | Sampled`, `samples = X1`, `debug_name`.
+`RGTextureDesc`: `width`, `height`, `mip_levels = 1`, `array_layers = 1`, `format = RGBA8`, `usage = ColorAttachment | Sampled`, `samples = X1`, `debug_name`.
 
-**RGBufferDesc**: `size`, `usage`, `domain = GpuOnly`, `debug_name`.
+`RGBufferDesc`: `size`, `usage`, `domain = GpuOnly`, `debug_name`.
 
-**AttachmentLoadOp**: `Load` keeps what is there, `Clear` clears it, `DontCare` leaves it undefined.
+`AttachmentLoadOp`: `Load` keeps what is there, `Clear` clears it, `DontCare` leaves it undefined.
 
-**AttachmentStoreOp**: `Store` keeps the result, `DontCare` throws it away.
+`AttachmentStoreOp`: `Store` keeps the result, `DontCare` throws it away.
 
-**ClearColor**: `color` (`Vec4`). **ClearDepth**: `depth = 1`, `stencil = 0`.
+`ClearColor`: `color` (`Vec4`). `ClearDepth`: `depth = 1`, `stencil = 0`.

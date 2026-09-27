@@ -132,8 +132,8 @@ Vertex and index buffers of one mesh. In a rendering system, get it from `get_or
 
 ## Common descriptions
 
-**BufferDesc**: `size`, `usage` (`VertexBuffer`, `IndexBuffer`, `UniformBuffer`, `StorageBuffer`, `IndirectBuffer`, `TransferSrc`, `TransferDst`), `domain` (`GpuOnly`, `CpuToGpu`, `GpuToCpu`, `CpuOnly`), `debug_name`.
+`BufferDesc`: `size`, `usage` (`VertexBuffer`, `IndexBuffer`, `UniformBuffer`, `StorageBuffer`, `IndirectBuffer`, `TransferSrc`, `TransferDst`), `domain` (`GpuOnly`, `CpuToGpu`, `GpuToCpu`, `CpuOnly`), `debug_name`.
 
-**TextureDesc**: `width`, `height`, `format`, `usage` (`ColorAttachment`, `DepthAttachment`, `Sampled`, `Storage`, `TransferSrc`, `TransferDst`), `mip_levels`, `array_layers`, `samples`, `sampler`, `debug_name`.
+`TextureDesc`: `width`, `height`, `format`, `usage` (`ColorAttachment`, `DepthAttachment`, `Sampled`, `Storage`, `TransferSrc`, `TransferDst`), `mip_levels`, `array_layers`, `samples`, `sampler`, `debug_name`.
 
-**GraphicsPipelineDesc**: `vertex_shader`, `fragment_shader`, `topology`, `raster`, `depth_stencil`, `blend_attachments`, `color_formats`, `depth_format`, `sample_count`, `set_layouts`, `push_constants`, `no_vertex_input`.
+`GraphicsPipelineDesc`: `vertex_shader`, `fragment_shader`, `topology`, `raster`, `depth_stencil`, `blend_attachments`, `color_formats`, `depth_format`, `sample_count`, `set_layouts`, `push_constants`, `no_vertex_input`.
