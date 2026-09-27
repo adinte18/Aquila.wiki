@@ -1,90 +1,131 @@
 # Foundation
 
-**Location**: `Include/Aquila/Foundation/`
+Headers in `Aquila/Foundation/`. Everything else builds on this.
 
-The Foundation layer provides primitive types, smart pointer aliases, utility macros, and global subsystem utilities. Every other layer depends on it.
+## Types
 
----
+`#include "Aquila/Foundation/PrimitiveTypes.h"`
 
-## Primitive Types (`PrimitiveTypes.h`)
+Use these instead of the raw C++ names.
 
-All engine code uses these aliases rather than raw C++ types:
-
-```cpp
-uint8, uint16, uint32, uint64
-int8, int16, int32, int64
-f32, f64
-usize, isize, uptr, iptr
-```
-
-### Smart Pointers
-
-| Alias | Underlying | Ownership |
-|-------|-----------|-----------|
-| `Ref<T>` | `std::shared_ptr<T>` | Shared |
-| `Unique<T>` | `std::unique_ptr<T>` | Exclusive |
-| `WeakRef<T>` | `std::weak_ptr<T>` | Non-owning |
-
-Factory helpers: `CreateRef<T>(args...)`, `CreateUnique<T>(args...)`.
-
-### Other Aliases
-
-| Alias | Underlying |
-|-------|-----------|
-| `Delegate<T>` | `std::function<T>` |
+| Alias | Is |
+|-------|----|
+| `Int8` `Int16` `Int32` `Int64` | Signed integers |
+| `Uint8` `Uint16` `Uint32` `Uint64` | Unsigned integers |
+| `F32`, `F64` | `float`, `double` |
+| `Usize`, `Isize` | `size_t`, `ptrdiff_t` |
+| `Byte` | `std::byte` |
+| `Ref<T>` | `std::shared_ptr<T>`, shared ownership |
+| `Unique<T>` | `std::unique_ptr<T>`, single owner |
+| `WeakRef<T>` | `std::weak_ptr<T>` |
 | `Option<T>` | `std::optional<T>` |
 | `Variant<Ts...>` | `std::variant<Ts...>` |
-| `Result<Ok, Err>` | Custom result type |
+| `Delegate<Sig>` | `std::function<Sig>` |
 
----
-
-## Macros (`Macros.h`, `Defines.h`)
-
-| Macro | Purpose |
-|-------|---------|
-| `AQUILA_NONCOPYABLE(T)` | Deletes copy constructor + assignment |
-| `AQUILA_NONMOVEABLE(T)` | Deletes move constructor + assignment |
-| `AQUILA_FORCE_INLINE` / `AQUILA_INLINE` | Compiler hint for inlining |
-| `AQUILA_ASSERT(cond, msg)` | Debug assertion with message |
-| `AQUILA_VULKAN_CHECK(expr)` | VkResult check that asserts on failure |
-| `AQUILA_LOG_INFO/WARN/ERROR/...` | Structured logging via `Logger` |
-| `BIT(n)` | `(1u << n)`, shorthand for bitmask enums |
-
----
-
-## UUID (`UUID.h`)
-
-128-bit identifier stored as two `uint64` values.
-
-- `UUID::Generate()`: version 4, random
-- `UUID::FromFilepath(path)`: version 5, deterministic from path using SHA-1
-- Hashable: custom `std::hash<UUID>` for use in `unordered_map`
-
----
-
-## Singleton (`Singleton.h`)
-
-Template singleton with explicit `Init(args...)` / `Shutdown()` lifecycle. Used for global subsystems (e.g., `ViewSystem`).
+`DEFAULT_VALUE` converts to the zero or empty value of whatever it is assigned to. Use it for struct member defaults where zero is the meaning:
 
 ```cpp
-// Initialize
-MySystem::Init(arg1, arg2);
-
-// Access
-MySystem::Get()->DoSomething();
-
-// Shutdown
-MySystem::Shutdown();
+struct Particle {
+	Vec3 position = DEFAULT_VALUE;
+	F32 age = DEFAULT_VALUE;
+};
 ```
 
----
+Vector and math types are on the [Math](Math) page.
 
-## Logging (`Log.h`)
+## Signal
 
-Structured, levelled logging with timestamps and source location. Outputs to configurable sinks. Format strings use `std::vformat`.
+`#include "Aquila/Foundation/Signal.h"`
+
+A list of callbacks.
 
 ```cpp
-AQUILA_LOG_INFO("Loaded mesh: {}", mesh.GetName());
-AQUILA_LOG_WARN("Texture missing, using fallback");
-AQUILA_LOG_ERROR("Shader compile failed: {}", err);
+Signal<void(F32)> on_value_changed;
+
+auto connection = on_value_changed.connect([](F32 value) { AQUILA_LOG_INFO("value {}", value); });
+on_value_changed(0.5F);
+on_value_changed.disconnect(connection);
 ```
+
+| Method | Description |
+|--------|-------------|
+| `connect(slot)` | Adds a callback. Returns a `Connection`. |
+| `disconnect(connection)` | Removes that callback |
+| `set(slot)` | Removes every callback, then adds this one |
+| `clear()` | Removes every callback |
+| `operator()(args...)` | Calls every callback |
+
+Disconnect before the object your callback captures is destroyed. Editor windows do this for you with `listen()`.
+
+## Logging
+
+`#include "Aquila/Foundation/Macros.h"`
+
+`std::format` style.
+
+```cpp
+AQUILA_LOG_INFO("Loaded {} meshes", count);
+AQUILA_LOG_ERROR("Shader failed: {}", error);
+```
+
+`AQUILA_LOG_TRACE`, `AQUILA_LOG_DEBUG`, `AQUILA_LOG_INFO`, `AQUILA_LOG_WARNING`, `AQUILA_LOG_ERROR`, `AQUILA_LOG_CRITICAL`.
+
+Change the level with `Foundation::Logger::set_log_level(Foundation::LogLevel::Warning)`.
+
+## Macros
+
+| Macro | Description |
+|-------|-------------|
+| `AQUILA_ASSERT(condition, message)` | Stops in debug builds when `condition` is false |
+| `AQUILA_NONCOPYABLE(Type)` | Deletes copy |
+| `AQUILA_NONMOVEABLE(Type)` | Deletes move |
+| `BIT(n)` | `1 << n`, for flag enums |
+
+## UUID
+
+`#include "Aquila/Foundation/UUID.h"`, namespace `Aquila::Foundation`.
+
+| Method | Description |
+|--------|-------------|
+| `UUID::generate()` | New random id |
+| `UUID::from_filepath(path)` | Same id every time for the same path |
+| `UUID::from_string(text)` | Parses `to_string()` output |
+| `UUID::null()` | The empty id |
+| `to_string()` | `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx` |
+
+Works as a key in `std::unordered_map`.
+
+## FrameScheduler
+
+`#include "Aquila/Foundation/FrameScheduler.h"`
+
+Aquila only renders when a frame is requested.
+
+```cpp
+Foundation::FrameScheduler::get()->request_frame();
+```
+
+Call it when something changed on screen, or every frame while something animates.
+
+## Singleton
+
+`#include "Aquila/Foundation/Singleton.h"`
+
+```cpp
+class Registry : public Foundation::Singleton<Registry> { ... };
+
+Registry::init();
+Registry::get()->do_something();
+Registry::shutdown();
+```
+
+## Strings
+
+`#include "Aquila/Foundation/Text/StringUtils.h"`, namespace `Aquila::Foundation`.
+
+| Function | Description |
+|----------|-------------|
+| `to_lower(text)` | Lowercase copy |
+| `with_separators(Uint64 value)` | `1234567` becomes `"1,234,567"` |
+
+`Aquila/Foundation/Text/Utf8.h` decodes UTF-8.
