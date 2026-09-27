@@ -1,112 +1,129 @@
 # Application
 
-**Location**: `Include/Aquila/Application/`, `Source/Aquila/Application/`
+`#include "Aquila/Application/ApplicationNew.h"`
 
-The `Application` class is the engine "entry point".
+`Application` owns the window, the GPU context, the render pipeline and the scene. You don't subclass it. You add modules to it.
+
+```cpp
+ApplicationSpec spec;
+spec.name = "My App";
+spec.width = 1280;
+spec.height = 720;
+
+Aquila::Application::Application app(spec);
+app.add_module<MyModule>();
+app.run();
+```
+
+## ApplicationSpec
+
+| Member | Type | Default | Description |
+|--------|------|---------|-------------|
+| `name` | `std::string` | `"Aquila"` | Window title |
+| `width` | `Uint32` | `1920` | Window width |
+| `height` | `Uint32` | `1080` | Window height |
+| `start_hidden` | `bool` | `false` | Create the window hidden. A module shows it later. |
+
+## Application
+
+| Method | Description |
+|--------|-------------|
+| `T &add_module<T>(args...)` | Creates a module and returns it. Call before `run()`. |
+| `void run()` | Starts the main loop. Returns when the window closes. |
+| `void close()` | Stops the main loop. |
+
+## Main loop
+
+Frames are rendered on demand. When nothing requests a frame, the loop sleeps until the next input event. Call `Foundation::FrameScheduler::get()->request_frame()` whenever something needs to be redrawn, or every frame if it animates.
+
+Each frame:
+
+1. Window events are dispatched to modules (`on_event`).
+2. `on_pre_render(delta_time)` runs on every module.
+3. The render pipeline renders the scene and the frame is presented.
 
 ---
 
-## Application class
+# IModule
+
+`#include "Aquila/Application/IModule.h"`
+
+Base class for everything you plug into the application. Override only what you need.
 
 ```cpp
-class Application {
-    Application(const ApplicationSpec& spec); // name, width, height
+class MyModule final : public Aquila::Application::IModule {
+  public:
+	void on_attach(Aquila::Application::EngineContext &engine) override {
+		m_engine = &engine;
+	}
 
-    void Run();   // starts the main loop
-    void Close(); // signals the loop to exit
+	void on_event(Aquila::Platform::Events::Event &event) override {
+		Aquila::Platform::Events::EventDispatcher dispatcher(event);
+		dispatcher.dispatch<Aquila::Platform::Events::KeyPressedEvent>([](auto &key) {
+			return key.get_key_code() == Aquila::Platform::Events::KeyCode::Space;
+		});
+	}
 
-protected:
-    virtual void OnStart()    {}
-    virtual void OnShutdown() {}
-    virtual void SetupScene() {}
-
-private:
-    void OnUpdate(f32 deltaTime);
-    void OnEvent(Events::Event&);
-    void HandleResize();
-
-    Unique<Window> m_Window;
-    Unique<GfxContext> m_Ctx;
-    Ref<GfxSwapchain> m_Swapchain;
-    Unique<Scene> m_Scene;
-    Unique<RenderPipeline> m_RenderPipeline;
-    Ref<Renderer> m_Renderer;
-    Ref<Renderer2D> m_Renderer2D;
-    bool m_PendingResize = false;
+  private:
+	Aquila::Application::EngineContext *m_engine = nullptr;
 };
 ```
 
----
-
-## What to override
-
-| Method | When it runs | What to do there |
-|--------|-------------|-----------------|
-| `SetupScene()` | Once, after GPU and scene are ready | Main entry point for game code. Add systems, load assets, spawn entities. |
-| `OnUpdate(dt)` | Every frame | Per-frame game logic. Call `base::OnUpdate(dt)` to keep rendering running. |
-| `OnEvent(event)` | Per OS event | Input and custom handling. Call `base::OnEvent(event)` to keep resize and close working. |
-| `OnShutdown()` | Once, after the loop exits | Release anything you allocated. GPU is still alive here. |
-
-`SetupScene()` is where you configure the renderer, load your initial scene file, and spawn starting entities. By the time it runs the GPU is fully initialized, so it is safe to create textures, pipelines, and descriptor sets.
-
-If you override `OnEvent()` and forget to call the base, window close and resize will silently stop working.
+| Method | Called |
+|--------|--------|
+| `on_attach(EngineContext &engine)` | Once, when the scene and rendering exist. Keep a pointer to `engine` if you need it later. |
+| `on_detach()` | Once, on shutdown, in reverse attach order. The GPU is idle. |
+| `on_pre_render(F32 delta_time)` | Every frame, before rendering. |
+| `on_event(Event &event)` | For every window and input event. |
+| `on_resize(Uint32 width, Uint32 height)` | When the main window is resized. |
+| `on_render_resize(Uint32 width, Uint32 height)` | When the render output is resized (see `request_render_resize`). |
 
 ---
 
-## Lifecycle
+# EngineContext
 
-**Construction**: the window is created and GLFW callbacks are wired up. No GPU work yet.
+`#include "Aquila/Application/EngineContext.h"`
 
-**`OnStart()`**: GPU is initialized, swapchain and render targets are created, and all renderers call their `OnInit`. The scene gets a default camera. Then `SetupScene()` is called.
+The only engine surface a module sees.
 
-**Main loop**: each iteration polls OS events, calls `OnUpdate(dt)`, runs the render pipeline, and presents. If a resize event arrived during the previous frame, it is processed at the top of the next frame before any GPU work.
-
-**`OnShutdown()` and destruction**: GPU is drained, all resources are freed in dependency order. The deletion queue flushes during device destruction.
-
----
-
-## Resize handling
-
-Window resize events set `m_PendingResize = true`. The flag is checked at the top of `OnUpdate()` before anything else. `HandleResize()` runs in this order:
-
-1. `m_Ctx->WaitIdle()`: GPU must be fully idle before touching the swapchain.
-2. `m_Swapchain->Resize()`: recreates the swapchain and image views, queues old ones for deletion.
-3. `m_RenderPipeline->Resize()`: calls `RebuildTargets()` which resets and recreates scene color and depth textures.
-4. `m_Ctx->ProcessPendingDeletions()`: frees all queued resources immediately since the GPU is idle.
-
-Step 4 matters because without it, old and new render targets both sit in VRAM at the same time until the next frame's fence fires. On a tight VRAM budget that can cause an out-of-memory failure.
+| Method | Returns |
+|--------|---------|
+| `get_window()` | The main `Window` |
+| `get_context()` | The `GFX::GfxContext`, used to create GPU resources |
+| `get_scene()` | The active `SceneManagement::Scene` |
+| `get_render_pipeline()` | The `Rendering::RenderPipeline` |
+| `get_renderer()` | The 3D `Rendering::Renderer`. Add your own rendering systems here. |
+| `get_renderer_2d()` | The 2D `Rendering::Renderer2D` |
+| `get_object_picking()` | The `Rendering::ObjectPickingSystem` |
+| `get_render_output()` | The scene color texture the pipeline renders into |
+| `get_window_host()` | `Rendering::IRenderWindowHost`, for opening extra OS windows |
+| `request_render_resize(width, height)` | Renders at this size instead of the window size, for example to match a viewport panel |
+| `request_close()` | Closes the application |
 
 ---
 
-## Window
+# Events
 
-GLFW wrapper.
+`#include "Aquila/Platform/Events/Event.h"`
 
-```cpp
-class Window {
-    void PollEvents();
-    bool ShouldClose();
-    uint32 GetWidth();
-    uint32 GetHeight();
-    GLFWwindow* GetNativeWindow(); // used for Vulkan surface creation
-    void SetEventCallback(Delegate<void(Events::Event&)>);
-};
-```
+`EventDispatcher::dispatch<T>(func)` calls `func` only if the event is a `T`. Return `true` from `func` to mark the event as handled.
 
-`SetEventCallback()` routes all GLFW callbacks (key, mouse, resize, close) into the engine event system. `Application` sets this up during construction.
+| Event | Header | Data |
+|-------|--------|------|
+| `KeyPressedEvent`, `KeyReleasedEvent`, `KeyTypedEvent` | `InputEvent.h` | `get_key_code()` |
+| `MouseButtonPressedEvent`, `MouseButtonReleasedEvent` | `InputEvent.h` | Button and position |
+| `MouseMovedEvent`, `MouseScrolledEvent` | `InputEvent.h` | Position or scroll offset |
+| `WindowResizeEvent`, `ViewportResizeEvent` | `WindowEvent.h` | `get_width()`, `get_height()` |
+| `WindowCloseEvent`, `WindowFocusEvent` | `WindowEvent.h` | |
 
----
+# Input
 
-## Events
+`#include "Aquila/Platform/Input.h"`
 
-`EventDispatcher` routes a typed event to a matching handler lambda:
+Polling instead of events.
 
-```cpp
-EventDispatcher dispatcher(event);
-dispatcher.Dispatch<WindowResizeEvent>([](WindowResizeEvent& e) {
-    // handle resize
-    return true; // true marks the event as handled, stops further dispatch
-});
-```
-
-`base::OnEvent()` handles `WindowResizeEvent` (sets `m_PendingResize`) and `WindowCloseEvent` (calls `Close()`).
+| Function | Description |
+|----------|-------------|
+| `Platform::Input::is_key_pressed(KeyCode key)` | Is the key held down |
+| `Platform::Input::is_mouse_button_pressed(MouseButton button)` | Is the button held down |
+| `Platform::Input::get_mouse_position()` | Cursor position in window pixels |
